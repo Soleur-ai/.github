@@ -57,7 +57,7 @@ jobs:
           path-to-signatures: "signatures/cla.json"
           path-to-document: "https://soleur.ai/legal/individual-cla/"
           branch: "cla-signatures"
-          allowlist: "dependabot[bot],github-actions[bot],renovate[bot],deruelle,claude[bot],soleur-ai[bot],soleur-infra[bot]"
+          allowlist: "dependabot[bot],github-actions[bot],renovate[bot],claude[bot],soleur-ai[bot],soleur-infra[bot]"
           custom-notsigned-prcomment: |
             Thank you for your contribution! One thing is needed before we can merge it.
 
