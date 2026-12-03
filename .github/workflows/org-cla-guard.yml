@@ -1,0 +1,64 @@
+name: Org CLA Guard
+
+# Runs daily + on-demand to ensure EVERY non-archived public repository in
+# Soleur-ai (existing and future) has:
+#   1. The `CLA Required` branch ruleset on its default branch;
+#   2. `.github/workflows/cla.yml` and `.github/workflows/cla-evidence.yml`
+#      (opens an automatic bootstrap PR if either is missing).
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (report drift without modifying repos)"
+        required: false
+        default: "false"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  enforce-org-cla:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Soleur-ai/.github
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Verify CLA App secrets are configured
+        env:
+          APP_ID_SET: ${{ secrets.SOLEUR_CLA_APP_ID != '' }}
+          APP_KEY_SET: ${{ secrets.SOLEUR_CLA_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [[ "$APP_ID_SET" != "true" || "$APP_KEY_SET" != "true" ]]; then
+            echo "::error::Missing Soleur-ai org secrets SOLEUR_CLA_APP_ID and/or SOLEUR_CLA_APP_PRIVATE_KEY."
+            exit 1
+          fi
+
+      - name: Mint org-scoped GitHub App token
+        id: app_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.SOLEUR_CLA_APP_ID }}
+          private-key: ${{ secrets.SOLEUR_CLA_APP_PRIVATE_KEY }}
+          owner: Soleur-ai
+
+      - name: Audit and bootstrap all Soleur-ai public repos
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          set -euo pipefail
+          repos=$(gh api "orgs/Soleur-ai/repos?type=public&per_page=100" --paginate \
+            --jq '.[] | select(.archived == false and .fork == false and .name != ".github") | .name')
+          if [[ -z "$repos" ]]; then
+            echo "No target repos found in Soleur-ai."
+            exit 0
+          fi
+          while IFS= read -r repo; do
+            [[ -n "$repo" ]] || continue
+            echo "=== Checking Soleur-ai/$repo ==="
+            bash scripts/bootstrap-repo-cla.sh "Soleur-ai/$repo"
+          done <<< "$repos"

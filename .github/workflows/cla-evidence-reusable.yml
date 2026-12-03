@@ -1,0 +1,194 @@
+name: cla-evidence (Reusable)
+
+# Reusable sidecar evidence layer mirroring jikig-ai/soleur/.github/workflows/cla-evidence.yml.
+# Captures sign-time artifacts (canonical CLA doc SHA, verbatim comment body, PR-of-record,
+# allowlist-bypass provenance) and writes them to the off-site Cloudflare R2 archive
+# (`soleur-cla-evidence`, 10-year write-once retention floor, covered by monthly RFC 3161
+# timestamping in jikig-ai/soleur).
+#
+# SECURITY ENVELOPE: Invoked from pull_request_target / issue_comment caller workflows.
+# NEVER checks out or builds PR code. Checks out ONLY:
+#   - jikig-ai/soleur@main (canonical CLA text + evidence scripts)
+#   - Soleur-ai/.github@main (canonical org CLA allowlist)
+# DOPPLER_TOKEN_CLA MUST be scoped to the standalone zero-inheritance Doppler project
+# `soleur-cla-evidence / prd` (4 R2 CLA vars only).
+
+on:
+  workflow_call:
+    secrets:
+      DOPPLER_TOKEN_CLA:
+        required: true
+
+jobs:
+  cla-evidence:
+    if: |
+      (github.event_name == 'pull_request_target') ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    env:
+      REPO_FULL: ${{ github.repository }}
+      RUN_ID: ${{ github.run_id }}
+      CLA_DOC_PATH: docs/legal/individual-cla.md
+    steps:
+      - name: Verify DOPPLER_TOKEN_CLA secret is configured
+        env:
+          TOKEN_SET: ${{ secrets.DOPPLER_TOKEN_CLA != '' }}
+        run: |
+          if [[ "$TOKEN_SET" != "true" ]]; then
+            echo "::error::Missing Soleur-ai org secret DOPPLER_TOKEN_CLA (standalone soleur-cla-evidence/prd read-only token). Run scripts/setup-soleur-ai-org-secrets.sh from Soleur-ai/.github."
+            exit 1
+          fi
+
+      - name: Checkout canonical CLA repo (jikig-ai/soleur@main)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: jikig-ai/soleur
+          ref: main
+          path: _soleur
+          fetch-depth: 1
+
+      - name: Checkout org canonical CLA allowlist (Soleur-ai/.github@main)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: Soleur-ai/.github
+          ref: main
+          path: _org
+          fetch-depth: 1
+
+      - name: Wire org allowlist for build-bypass.ts
+        run: |
+          set -euo pipefail
+          cp _org/.github/workflows/cla-reusable.yml _soleur/.github/workflows/cla.yml
+
+      - name: Setup Doppler CLI
+        uses: DopplerHQ/cli-action@5351693ec144fc7f7a2d30025061acfc3c53c47c # v4
+
+      - name: Load isolated R2 CLA evidence credentials from Doppler
+        id: doppler
+        env:
+          DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN_CLA }}
+        run: |
+          set -euo pipefail
+          access_key=$(doppler secrets get R2_CLA_EVIDENCE_ACCESS_KEY_ID --plain)
+          secret=$(doppler secrets get R2_CLA_EVIDENCE_SECRET --plain)
+          endpoint=$(doppler secrets get R2_CLA_EVIDENCE_ENDPOINT --plain)
+          bucket=$(doppler secrets get R2_CLA_EVIDENCE_BUCKET --plain)
+          echo "::add-mask::$access_key"
+          echo "::add-mask::$secret"
+          echo "access_key=$access_key" >> "$GITHUB_OUTPUT"
+          echo "secret=$secret" >> "$GITHUB_OUTPUT"
+          echo "endpoint=$endpoint" >> "$GITHUB_OUTPUT"
+          echo "bucket=$bucket" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: _soleur/apps/web-platform/package-lock.json
+
+      - name: Install evidence-script dependencies
+        working-directory: _soleur/apps/web-platform
+        run: npm ci --ignore-scripts
+
+      - name: Wait for upstream cla-check (folded gate)
+        id: wait_cla
+        if: github.event_name == 'issue_comment'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PR_HEAD_SHA:-}" ]]; then
+            PR_HEAD_SHA=$(gh api "repos/$REPO_FULL/pulls/$ISSUE_NUMBER" --jq .head.sha)
+          fi
+          deadline=$(( $(date +%s) + 30 ))
+          state=""
+          while [[ "$(date +%s)" -lt "$deadline" ]]; do
+            state=$(gh api "repos/$REPO_FULL/commits/$PR_HEAD_SHA/statuses" \
+              --jq '.[] | select(.context == "license/cla") | .state' | head -1 || true)
+            if [[ "$state" == "success" ]]; then
+              echo "cla_state=success" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "cla_state=${state:-pending}" >> "$GITHUB_OUTPUT"
+
+      - name: Compute canonical CLA doc hash
+        id: doc_hash
+        working-directory: _soleur
+        run: |
+          set -euo pipefail
+          doc_sha=$(git rev-parse HEAD)
+          content_sha=$(git show "${doc_sha}:${CLA_DOC_PATH}" | sha256sum | awk '{print $1}')
+          echo "doc_git_sha=${doc_sha}" >> "$GITHUB_OUTPUT"
+          echo "doc_content_sha256=${content_sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and write evidence record
+        if: |
+          github.event_name == 'issue_comment' &&
+          steps.wait_cla.outputs.cla_state == 'success' &&
+          (github.event.action == 'created' || github.event.action == 'edited' || github.event.action == 'deleted')
+        working-directory: _soleur
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          R2_CLA_EVIDENCE_ACCESS_KEY_ID: ${{ steps.doppler.outputs.access_key }}
+          R2_CLA_EVIDENCE_SECRET: ${{ steps.doppler.outputs.secret }}
+          R2_CLA_EVIDENCE_ENDPOINT: ${{ steps.doppler.outputs.endpoint }}
+          R2_CLA_EVIDENCE_BUCKET: ${{ steps.doppler.outputs.bucket }}
+          DOC_GIT_SHA: ${{ steps.doc_hash.outputs.doc_git_sha }}
+          DOC_CONTENT_SHA256: ${{ steps.doc_hash.outputs.doc_content_sha256 }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          COMMENT_ACTION: ${{ github.event.action }}
+          COMMENT_TIMESTAMP: ${{ github.event.comment.updated_at || github.event.comment.created_at }}
+          ACTOR_LOGIN: ${{ github.event.comment.user.login }}
+          ACTOR_ID: ${{ github.event.comment.user.id }}
+          ACTOR_TYPE: ${{ github.event.comment.user.type }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          payload=$(apps/web-platform/node_modules/.bin/tsx apps/web-platform/scripts/cla-evidence/build-record.ts) \
+            || { echo "::error::evidence-record build failed"; exit 2; }
+          bash apps/cla-evidence/scripts/upload-evidence.sh "$payload"
+
+      - name: Record allowlist-bypass (per-quarter canonical)
+        if: github.event_name == 'pull_request_target'
+        working-directory: _soleur
+        env:
+          R2_CLA_EVIDENCE_ACCESS_KEY_ID: ${{ steps.doppler.outputs.access_key }}
+          R2_CLA_EVIDENCE_SECRET: ${{ steps.doppler.outputs.secret }}
+          R2_CLA_EVIDENCE_ENDPOINT: ${{ steps.doppler.outputs.endpoint }}
+          R2_CLA_EVIDENCE_BUCKET: ${{ steps.doppler.outputs.bucket }}
+          ACTOR_LOGIN: ${{ github.event.pull_request.user.login }}
+          ACTOR_ID: ${{ github.event.pull_request.user.id }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          payload=$(apps/web-platform/node_modules/.bin/tsx apps/web-platform/scripts/cla-evidence/build-bypass.ts)
+          if [[ -z "$payload" ]]; then
+            echo "Not an allowlist-bypass; skipping."
+            exit 0
+          fi
+          bash apps/cla-evidence/scripts/upload-bypass.sh "$payload"
+
+      - name: Post receipt comment
+        if: |
+          github.event_name == 'issue_comment' &&
+          steps.wait_cla.outputs.cla_state == 'success' &&
+          github.event.action == 'created'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOC_GIT_SHA: ${{ steps.doc_hash.outputs.doc_git_sha }}
+          DOC_CONTENT_SHA256: ${{ steps.doc_hash.outputs.doc_content_sha256 }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          body="Recorded: signed against \`jikig-ai/soleur:${CLA_DOC_PATH}\` at SHA \`$DOC_GIT_SHA\` (content \`sha256:$DOC_CONTENT_SHA256\`). The evidence record is archived off-site under a Cloudflare R2 Lock Rule (age-based, 10-year write-once floor; retention is indefinite)."
+          gh api "repos/$REPO_FULL/issues/$PR_NUMBER/comments" -X POST -f body="$body"
