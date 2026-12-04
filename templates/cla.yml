@@ -1,6 +1,6 @@
 name: CLA Assistant
 
-# Thin caller delegating to Soleur-ai/.github reusable CLA workflow.
+# Thin caller delegating to soleur-ai/.github reusable CLA workflow.
 # SECURITY: Uses pull_request_target; never checks out PR code.
 
 on:
@@ -20,7 +20,7 @@ jobs:
     if: |
       (github.event_name == 'pull_request_target') ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request)
-    uses: Soleur-ai/.github/.github/workflows/cla-reusable.yml@main
+    uses: soleur-ai/.github/.github/workflows/cla-reusable.yml@main
     secrets:
       SOLEUR_CLA_APP_ID: ${{ secrets.SOLEUR_CLA_APP_ID }}
       SOLEUR_CLA_APP_PRIVATE_KEY: ${{ secrets.SOLEUR_CLA_APP_PRIVATE_KEY }}

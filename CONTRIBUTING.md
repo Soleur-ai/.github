@@ -1,12 +1,12 @@
-# Contributing to Soleur-ai
+# Contributing to soleur-ai
 
 Thank you for contributing to the Soleur project!
 
 ## Contributor License Agreement (CLA)
 
-Before your first pull request in any `Soleur-ai` repository can be merged, you must sign the [Individual Contributor License Agreement](https://soleur.ai/legal/individual-cla/) (v1.1). The CLA bot will prompt you automatically on your first pull request.
+Before your first pull request in any `soleur-ai` repository can be merged, you must sign the [Individual Contributor License Agreement](https://soleur.ai/legal/individual-cla/) (v1.1). The CLA bot will prompt you automatically on your first pull request.
 
-**How it works:** Comment `I have read the CLA Document and I hereby sign the CLA` on your first PR. The CLA bot records your signature in `Soleur-ai/.github` (`cla-signatures` branch), the evidence sidecar archives an off-site timestamped receipt, and the check goes green. You only need to sign once across all repositories in `Soleur-ai`.
+**How it works:** Comment `I have read the CLA Document and I hereby sign the CLA` on your first PR. The CLA bot records your signature in `soleur-ai/.github` (`cla-signatures` branch), the evidence sidecar archives an off-site timestamped receipt, and the check goes green. You only need to sign once across all repositories in `soleur-ai`.
 
 **What does the CLA do?** You keep your copyright. Jikigai gets a non-exclusive, worldwide, royalty-free, irrevocable license to use, distribute, sublicense, and relicense your contribution under any license terms selected by Jikigai (including open-source, source-available such as BSL 1.1, and commercial/proprietary terms).
 

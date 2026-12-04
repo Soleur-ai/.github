@@ -1,7 +1,7 @@
 name: CLA Assistant (Reusable)
 
-# Reusable CLA check for all public repositories in the Soleur-ai organization.
-# Stores signatures centrally on Soleur-ai/.github branch `cla-signatures`
+# Reusable CLA check for all public repositories in the soleur-ai organization.
+# Stores signatures centrally on soleur-ai/.github branch `cla-signatures`
 # (`signatures/cla.json`) so contributors sign once per org.
 #
 # SECURITY: Invoked from pull_request_target / issue_comment caller workflows.
@@ -33,17 +33,17 @@ jobs:
           APP_KEY_SET: ${{ secrets.SOLEUR_CLA_APP_PRIVATE_KEY != '' }}
         run: |
           if [[ "$APP_ID_SET" != "true" || "$APP_KEY_SET" != "true" ]]; then
-            echo "::error::Missing Soleur-ai org secrets SOLEUR_CLA_APP_ID and/or SOLEUR_CLA_APP_PRIVATE_KEY. Run scripts/setup-soleur-ai-org-secrets.sh from Soleur-ai/.github."
+            echo "::error::Missing soleur-ai org secrets SOLEUR_CLA_APP_ID and/or SOLEUR_CLA_APP_PRIVATE_KEY. Run scripts/setup-soleur-ai-org-secrets.sh from soleur-ai/.github."
             exit 1
           fi
 
-      - name: Mint short-lived token for Soleur-ai/.github cla-signatures
+      - name: Mint short-lived token for soleur-ai/.github cla-signatures
         id: app_token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.SOLEUR_CLA_APP_ID }}
           private-key: ${{ secrets.SOLEUR_CLA_APP_PRIVATE_KEY }}
-          owner: Soleur-ai
+          owner: soleur-ai
           repositories: ".github"
           permission-contents: write
 
@@ -53,7 +53,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PERSONAL_ACCESS_TOKEN: ${{ steps.app_token.outputs.token }}
         with:
-          remote-organization-name: "Soleur-ai"
+          remote-organization-name: "soleur-ai"
           remote-repository-name: ".github"
           path-to-signatures: "signatures/cla.json"
           path-to-document: "https://soleur.ai/legal/individual-cla/"
@@ -66,7 +66,7 @@ jobs:
 
             > I have read the CLA Document and I hereby sign the CLA
 
-            That is the whole ask, it takes a few seconds, and it is the only thing this check is waiting on. You sign once and never again across `Soleur-ai`. Read the [Individual Contributor License Agreement](https://soleur.ai/legal/individual-cla/) first if you would like to.
+            That is the whole ask, it takes a few seconds, and it is the only thing this check is waiting on. You sign once and never again across `soleur-ai`. Read the [Individual Contributor License Agreement](https://soleur.ai/legal/individual-cla/) first if you would like to.
 
             **Why?** The CLA ensures Jikigai has the rights needed to maintain, distribute, and license your contribution under all applicable licenses, while you retain your copyright.
 

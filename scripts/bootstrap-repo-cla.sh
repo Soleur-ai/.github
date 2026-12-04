@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # bootstrap-repo-cla.sh — Idempotently enforces the CLA Required ruleset and
-# caller workflows on any public repository in Soleur-ai.
+# caller workflows on any public repository in soleur-ai.
 #
-# Usage: bash scripts/bootstrap-repo-cla.sh Soleur-ai/<repo>
+# Usage: bash scripts/bootstrap-repo-cla.sh soleur-ai/<repo>
 # Env:   DRY_RUN=true to report only without mutating.
 
 set -euo pipefail
@@ -79,5 +79,5 @@ done
 
 pr_url=$(gh pr create --repo "${REPO}" --base "${default_branch}" --head "${BRANCH}" \
   --title "ci(cla): enforce Individual CLA v1.1 and off-site R2 evidence checks" \
-  --body "Automated bootstrap from \`Soleur-ai/.github\` adding the org-wide CLA caller workflows (\`.github/workflows/cla.yml\` and \`.github/workflows/cla-evidence.yml\`).")
+  --body "Automated bootstrap from \`soleur-ai/.github\` adding the org-wide CLA caller workflows (\`.github/workflows/cla.yml\` and \`.github/workflows/cla-evidence.yml\`).")
 echo "[ok] Opened bootstrap PR on ${REPO}: ${pr_url}"

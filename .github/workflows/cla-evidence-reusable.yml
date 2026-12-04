@@ -9,7 +9,7 @@ name: cla-evidence (Reusable)
 # SECURITY ENVELOPE: Invoked from pull_request_target / issue_comment caller workflows.
 # NEVER checks out or builds PR code. Checks out ONLY:
 #   - jikig-ai/soleur@main (canonical CLA text + evidence scripts)
-#   - Soleur-ai/.github@main (canonical org CLA allowlist)
+#   - soleur-ai/.github@main (canonical org CLA allowlist)
 # DOPPLER_TOKEN_CLA MUST be scoped to the standalone zero-inheritance Doppler project
 # `soleur-cla-evidence / prd` (4 R2 CLA vars only).
 
@@ -39,7 +39,7 @@ jobs:
           TOKEN_SET: ${{ secrets.DOPPLER_TOKEN_CLA != '' }}
         run: |
           if [[ "$TOKEN_SET" != "true" ]]; then
-            echo "::error::Missing Soleur-ai org secret DOPPLER_TOKEN_CLA (standalone soleur-cla-evidence/prd read-only token). Run scripts/setup-soleur-ai-org-secrets.sh from Soleur-ai/.github."
+            echo "::error::Missing soleur-ai org secret DOPPLER_TOKEN_CLA (standalone soleur-cla-evidence/prd read-only token). Run scripts/setup-soleur-ai-org-secrets.sh from soleur-ai/.github."
             exit 1
           fi
 
@@ -51,10 +51,10 @@ jobs:
           path: _soleur
           fetch-depth: 1
 
-      - name: Checkout org canonical CLA allowlist (Soleur-ai/.github@main)
+      - name: Checkout org canonical CLA allowlist (soleur-ai/.github@main)
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          repository: Soleur-ai/.github
+          repository: soleur-ai/.github
           ref: main
           path: _org
           fetch-depth: 1
@@ -118,8 +118,8 @@ jobs:
               echo "cla_state=success" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            # 2. Check Soleur-ai/.github cla-signatures:signatures/cla.json for the commenter
-            signed=$(gh api "repos/Soleur-ai/.github/contents/signatures/cla.json?ref=cla-signatures" \
+            # 2. Check soleur-ai/.github cla-signatures:signatures/cla.json for the commenter
+            signed=$(gh api "repos/soleur-ai/.github/contents/signatures/cla.json?ref=cla-signatures" \
               --jq '.content' 2>/dev/null | base64 -d 2>/dev/null \
               | jq -r --arg login "$ACTOR_LOGIN" '[.signedContributors[]? | select(.name == $login)] | length' 2>/dev/null || echo "0")
             if [[ "${signed:-0}" -ge 1 ]]; then
