@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           repos=$(gh api "orgs/Soleur-ai/repos?type=public&per_page=100" --paginate \
-            --jq '.[] | select(.archived == false and .fork == false and .name != ".github") | .name')
+            --jq '.[] | select(.archived == false and .fork == false and .name != ".github" and .name != "soleur" and .name != "soleur-marketplace") | .name')
           if [[ -z "$repos" ]]; then
             echo "No target repos found in Soleur-ai."
             exit 0
