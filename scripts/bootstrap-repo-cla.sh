@@ -29,7 +29,12 @@ if [[ -z "$existing_id" ]]; then
     echo "[ok] Created 'CLA Required' ruleset on ${REPO}"
   fi
 else
-  echo "[ok] 'CLA Required' ruleset already present on ${REPO} (id=${existing_id})"
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "[dry-run] Would reconcile 'CLA Required' ruleset on ${REPO} (id=${existing_id})"
+  else
+    gh api "repos/${REPO}/rulesets/${existing_id}" -X PUT --input "${ROOT_DIR}/templates/ruleset-cla-required.json" >/dev/null
+    echo "[ok] Reconciled 'CLA Required' ruleset on ${REPO} (id=${existing_id})"
+  fi
 fi
 
 # 2. Ensure caller workflows exist on default branch; if missing, open bootstrap PR.
